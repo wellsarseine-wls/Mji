@@ -7,3 +7,6 @@
 [data-theme=dark]{--bg:#101c1a;--ink:#edf6f2;--muted:#9db3ac;--line:#344740}
 [data-theme=dark] :is(.business-card,.cat,.formbox,.detail-panel,.stat,.nearitem,.empty,.topbar,.mobilemenu,.filter:not(.active),.iconbtn,input,select,textarea){background:#1c2c28;color:#edf6f2;border-color:#344740}
 [data-theme=dark] .brand,[data-theme=dark] .searchbar input{color:#edf6f2}
+
+@media(max-width:560px){.brand{white-space:nowrap;font-size:17px;gap:7px}.topbar{gap:8px}.actions{gap:7px}.actions .btn{white-space:nowrap;font-size:12px;padding:10px 11px}}
+@media(max-width:370px){.brand>div:last-child{display:none}}
