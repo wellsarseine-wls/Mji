@@ -66,11 +66,13 @@ async function loadPending(){
 async function load(){
   await loadPending();
   rows=await api('/rest/v1/businesses?select=*&order=name');
+  const codes=Object.fromEntries((await api('/rest/v1/owner_codes?select=*')).map(c=>[c.business_id,c.code]));
   $('list').replaceChildren(...rows.map(x=>{
     const item=document.createElement('div');item.className='nearitem';
     const label=document.createElement('b');label.textContent=x.emoji+' '+x.name+(x.published?'':' (masquée)');label.style.flex='1';
     const button=(text,fn)=>{const b=document.createElement('button');b.className='btn light';b.textContent=text;b.onclick=fn;return b};
-    item.append(label,button('Modifier',()=>start(x)),button('Supprimer',()=>remove(x)));
+    const send=()=>{const url=new URL('proprietaire.html',location.href).href;window.open('https://wa.me/'+x.phone+'?text='+encodeURIComponent('Votre fiche « '+x.name+' » sur MJI CONNECT.\nEspace propriétaire : '+url+'\nCode secret (ne le partagez pas) : '+codes[x.id]),'_blank')};
+    item.style.flexWrap='wrap';item.append(label,button('Envoyer le code',send),button('Modifier',()=>start(x)),button('Supprimer',()=>remove(x)));
     return item;
   }));
 }

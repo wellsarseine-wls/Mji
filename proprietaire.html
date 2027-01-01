@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Espace propriétaire — MJI CONNECT</title><link rel="stylesheet" href="style.css"></head>
+<body><main class="container"><a href="./">← Retour</a><h1>Espace propriétaire</h1>
+<p id="msg" class="notice" role="status">Entrez le code reçu par WhatsApp.</p>
+<form id="login" class="formbox"><div class="field"><label>Code secret<input id="code" required autocomplete="off" autocapitalize="off"></label></div><button class="btn dark">Ouvrir ma fiche</button></form>
+<form id="f" class="formbox" hidden><h2 id="name"></h2>
+<div class="field"><label>Description<textarea name="description" rows="4" maxlength="500"></textarea></label></div>
+<div class="field"><label>Quartier<input name="area" required maxlength="80"></label></div>
+<div class="field"><label>Téléphone (269 + 7 chiffres)<input name="phone" inputmode="numeric" pattern="269[0-9]{7}" required></label></div>
+<button type="button" id="gps" class="btn light">📍 Je suis sur place : enregistrer la position</button>
+<h3 id="count"></h3><div id="photos" class="gallery"></div>
+<div class="field"><label>Ajouter des photos<input id="files" type="file" accept="image/*" multiple></label></div>
+<button class="btn dark" id="save">Enregistrer</button></form></main>
+<script src="data.js"></script>
+<script>
+const $=id=>document.getElementById(id);const form=$('f');let code='',photos=[],lat=null,lng=null;
+const say=t=>{$('msg').textContent=t;scrollTo(0,0)};
+async function send(path,body,type='application/json'){
+  const r=await fetch(SUPABASE_URL+path,{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':type},body});
+  if(!r.ok)throw new Error(r.status);
+  const t=await r.text();return t?JSON.parse(t):null;
+}
+const rpc=(name,args)=>send('/rest/v1/rpc/'+name,JSON.stringify(args));
+function draw(){
+  $('count').textContent='Photos : '+photos.length+' / 10 (touchez × pour retirer)';
+  $('photos').replaceChildren(...photos.map(p=>{
+    const b=document.createElement('button');b.type='button';b.className='btn outline';b.style.padding='4px';
+    const img=Object.assign(new Image(),{src:SUPABASE_URL+'/storage/v1/object/public/photos/'+p,alt:''});
+    b.append(img,'×');b.onclick=()=>{photos=photos.filter(x=>x!==p);draw()};return b;
+  }));
+}
+$('login').onsubmit=async e=>{
+  e.preventDefault();code=$('code').value.trim();
+  try{
+    const [x]=await rpc('owner_get',{p_code:code});
+    if(!x)return say('Code inconnu. Vérifiez-le.');
+    $('name').textContent=x.name;for(const k of ['description','area','phone'])form.elements[k].value=x[k];
+    photos=x.photos.length?x.photos:(x.photo?[x.photo]:[]);lat=x.lat;lng=x.lng;
+    draw();$('login').hidden=true;form.hidden=false;say('Modifiez puis touchez Enregistrer.');
+  }catch{say('Connexion impossible. Réessayez.')}
+};
+$('gps').onclick=()=>navigator.geolocation.getCurrentPosition(p=>{lat=p.coords.latitude;lng=p.coords.longitude;say('Position prête. Touchez Enregistrer.')},()=>say('Position indisponible.'),{enableHighAccuracy:true,timeout:15000});
+async function shrink(file){
+  const img=await createImageBitmap(file);const s=Math.min(1,1000/Math.max(img.width,img.height));
+  const c=document.createElement('canvas');c.width=img.width*s;c.height=img.height*s;
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  return new Promise(ok=>c.toBlob(ok,'image/jpeg',.75));
+}
+$('files').onchange=async e=>{
+  const files=[...e.target.files];e.target.value='';
+  if(photos.length+files.length>10)return say('Maximum 10 photos.');
+  $('save').disabled=true;
+  try{
+    for(const file of files){say('Envoi des photos…');const n=crypto.randomUUID()+'.jpg';await send('/storage/v1/object/photos/'+n,await shrink(file),'image/jpeg');photos.push(n);draw()}
+    say('Photos prêtes. Touchez Enregistrer.');
+  }catch{say('Une photo n’a pas pu être envoyée.')}
+  $('save').disabled=false;
+};
+form.onsubmit=async e=>{
+  e.preventDefault();
+  const d=Object.fromEntries(new FormData(form));
+  try{await rpc('owner_update',{p_code:code,p_description:d.description,p_area:d.area,p_phone:d.phone,p_photos:photos,p_lat:lat,p_lng:lng});say('Fiche mise à jour ✓')}
+  catch{say('Enregistrement refusé. Vérifiez les champs (sans les signes < >).')}
+};
+</script></body></html>
