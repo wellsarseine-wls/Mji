@@ -18,3 +18,16 @@ document.getElementById('year').textContent=new Date().getFullYear();render();
 
 try{const t=localStorage.getItem('mji_theme');if(t){setTheme(t);document.getElementById('themeSelect').value=t}}catch{}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+async function loadData(){
+  try{
+    const r=await fetch(SUPABASE_URL+'/rest/v1/businesses?select=*&published=eq.true&order=name',{headers:{apikey:SUPABASE_KEY}});
+    if(!r.ok)throw new Error(r.status);
+    const rows=(await r.json()).map(x=>({id:x.id,kind:x.kind,name:esc(x.name),cat:esc(x.cat),emoji:esc(x.emoji),area:esc(x.area),desc:esc(x.description),phone:esc(x.phone),color:''}));
+    businesses=rows.filter(x=>x.kind==='business');
+    professionals=rows.filter(x=>x.kind==='service');
+    render();
+  }catch{toast('Connexion impossible : liste enregistrée affichée.')}
+}
+loadData();

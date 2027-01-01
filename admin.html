@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>MJI CONNECT — Administration</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="container">
+<h1>Administration</h1>
+<p id="msg" class="notice" role="status" hidden></p>
+<form id="login" class="formbox">
+  <div class="field"><label for="email">E-mail</label><input id="email" type="email" required autocomplete="username"></div>
+  <div class="field"><label for="password">Mot de passe</label><input id="password" type="password" required autocomplete="current-password"></div>
+  <button class="btn dark">Se connecter</button>
+</form>
+<div id="panel" hidden>
+<form id="edit" class="formbox">
+  <h2 id="formTitle">Nouvelle fiche</h2>
+  <div class="field"><label>Type<select name="kind"><option value="business">Commerce</option><option value="service">Service</option></select></label></div>
+  <div class="field"><label>Nom<input name="name" required minlength="2" maxlength="80"></label></div>
+  <div class="field"><label>Catégorie<select name="cat"></select></label></div>
+  <div class="field"><label>Emoji<input name="emoji" required maxlength="4" value="🏪"></label></div>
+  <div class="field"><label>Quartier<input name="area" required maxlength="80" placeholder="Moroni · Malouzini"></label></div>
+  <div class="field"><label>Description<textarea name="description" rows="3" maxlength="500"></textarea></label></div>
+  <div class="field"><label>Téléphone (269 + 7 chiffres)<input name="phone" inputmode="numeric" pattern="269[0-9]{7}"></label></div>
+  <p><label><input type="checkbox" name="published"> Publier (le commerçant est d’accord)</label></p>
+  <button class="btn">Enregistrer</button> <button type="reset" class="btn outline">Annuler</button>
+</form>
+<h2>Fiches</h2><div id="list" class="nearlist"></div>
+</div>
+</main>
+<script src="data.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let token='',rows=[],editId=null;
+const say=t=>{$('msg').textContent=t;$('msg').hidden=false;$('msg').scrollIntoView({block:'nearest'})};
+async function api(path,method='GET',body){
+  const headers={apikey:SUPABASE_KEY,'Content-Type':'application/json',Prefer:'return=representation'};
+  if(token)headers.Authorization='Bearer '+token;
+  const r=await fetch(SUPABASE_URL+path,{method,headers,body:body&&JSON.stringify(body)});
+  const data=await r.json().catch(()=>null);
+  if(!r.ok)throw new Error(r.status===401?'Session expirée : rechargez la page.':data?.msg||data?.message||data?.error_description||'Erreur '+r.status);
+  return data;
+}
+async function load(){
+  rows=await api('/rest/v1/businesses?select=*&order=name');
+  $('list').replaceChildren(...rows.map(x=>{
+    const item=document.createElement('div');item.className='nearitem';
+    const label=document.createElement('b');label.textContent=x.emoji+' '+x.name+(x.published?'':' (masquée)');label.style.flex='1';
+    const button=(text,fn)=>{const b=document.createElement('button');b.className='btn light';b.textContent=text;b.onclick=fn;return b};
+    item.append(label,button('Modifier',()=>start(x)),button('Supprimer',()=>remove(x)));
+    return item;
+  }));
+}
+function start(x){
+  const f=$('edit').elements;editId=x.id;
+  for(const k of ['kind','name','cat','emoji','area','description','phone'])f[k].value=x[k];
+  f.published.checked=x.published;$('formTitle').textContent='Modifier la fiche';$('edit').scrollIntoView();
+}
+async function remove(x){
+  if(!confirm('Supprimer « '+x.name+' » ?'))return;
+  try{await api('/rest/v1/businesses?id=eq.'+x.id,'DELETE');await load();say('Fiche supprimée.')}catch(e){say(e.message)}
+}
+$('edit').onreset=()=>{editId=null;$('formTitle').textContent='Nouvelle fiche'};
+$('edit').onsubmit=async e=>{
+  e.preventDefault();
+  const body=Object.fromEntries(new FormData(e.target));body.published=e.target.elements.published.checked;
+  try{
+    const saved=await api('/rest/v1/businesses'+(editId?'?id=eq.'+editId:''),editId?'PATCH':'POST',body);
+    if(!saved.length)throw new Error('Rien n’a été enregistré.');
+    e.target.reset();await load();say('Fiche enregistrée.');
+  }catch(err){say(err.message)}
+};
+$('login').onsubmit=async e=>{
+  e.preventDefault();
+  try{
+    token=(await api('/auth/v1/token?grant_type=password','POST',{email:$('email').value.trim(),password:$('password').value})).access_token;
+    if(!await api('/rest/v1/rpc/is_admin','POST',{})){token='';throw new Error('Ce compte n’est pas administrateur.')}
+    await load();$('login').hidden=true;$('panel').hidden=false;$('msg').hidden=true;
+  }catch(err){say(err.message)}
+};
+for(const c of ['Restaurant','Boutique','Beauté','Artisans','Technologie','Santé','Transport','Éducation','Hébergement','Loisirs','Immobilier','Autres'])$('edit').elements.cat.add(new Option(c));
+</script>
+</body></html>
