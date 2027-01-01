@@ -16,7 +16,7 @@ function sendRequest(form){const f=new FormData(form);const labels={name:'Activi
 let toastTimer;function toast(msg){let t=document.getElementById('toast');t.textContent=msg;t.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.display='none',2600)}
 document.getElementById('year').textContent=new Date().getFullYear();render();
 
-try{const t=localStorage.getItem('mji_theme');if(t){setTheme(t);document.getElementById('themeSelect').value=t}}catch{}
+try{const t=localStorage.getItem('mji_theme');if(t){setTheme(t);document.getElementById('darkToggle').checked=t==='dark'}}catch{}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -54,3 +54,17 @@ showPage=function(id){
   basePage(id);
   if(id==='nearby'){renderNear(document.getElementById('citySelect').value);setTimeout(()=>map&&map.invalidateSize(),100)}
 };
+
+let installPrompt=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});
+function installApp(){
+  if(installPrompt){installPrompt.prompt();installPrompt=null;return}
+  toast('Menu du navigateur → « Ajouter à l’écran d’accueil »');
+}
+async function shareApp(){
+  const url=location.origin+location.pathname;
+  try{
+    if(navigator.share)await navigator.share({title:'MJI CONNECT',url});
+    else{await navigator.clipboard.writeText(url);toast('Lien copié')}
+  }catch{}
+}
