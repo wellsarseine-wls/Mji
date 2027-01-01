@@ -1,12 +1,12 @@
 function loadFavorites(){try{const v=JSON.parse(localStorage.getItem('mji_favorites'));return Array.isArray(v)?v:[]}catch{return []}}
 let favorites=loadFavorites();let activeFilter='Tous';
-function card(b){return `<article class="business-card"><div class="photo ${b.color||''}"><span>${b.emoji}</span><button class="heart" onclick="toggleFav(${b.id},this)">${favorites.includes(b.id)?'♥':'♡'}</button></div><div class="cardbody"><h3>${b.name}</h3><div class="meta"><span>📍 ${b.area}</span></div><div class="cardfoot"><span class="pill">${b.cat}</span><button class="linkbtn" onclick="openDetail(${b.id})">Voir le profil →</button></div></div></article>`}
+function card(b){return `<article class="business-card"><div class="photo ${b.color||''}">${pic(b)}<button class="heart" onclick="toggleFav(${b.id},this)">${favorites.includes(b.id)?'♥':'♡'}</button></div><div class="cardbody"><h3>${b.name}</h3><div class="meta"><span>📍 ${b.area}</span></div><div class="cardfoot"><span class="pill">${b.cat}</span><button class="linkbtn" onclick="openDetail(${b.id})">Voir le profil →</button></div></div></article>`}
 function render(){document.getElementById('homeCats').innerHTML=categories.slice(0,6).map(c=>`<button class="cat" onclick="categorySearch('${c[1]}')"><span class="emoji">${c[0]}</span><b>${c[1]}</b></button>`).join('');document.getElementById('allCats').innerHTML=categories.map(c=>`<button class="cat" onclick="categorySearch('${c[1]}')"><span class="emoji">${c[0]}</span><b>${c[1]}</b></button>`).join('');document.getElementById('homeCards').innerHTML=businesses.slice(0,3).map(card).join('');document.getElementById('exploreCards').innerHTML=businesses.map(card).join('');document.getElementById('serviceCards').innerHTML=professionals.map(card).join('');let near=businesses.slice(0,3).map(b=>`<div class="nearitem"><div class="nearicon">${b.emoji}</div><div><b>${b.name}</b><small>${b.area} · ${b.cat}</small></div><span style="margin-left:auto;color:#079c81;font-size:12px">À découvrir</span></div>`).join('');document.getElementById('nearPreview').innerHTML=near;renderNear('');renderFav()}
 function showPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===id));window.scrollTo({top:0,behavior:'smooth'});if(id==='favorites')renderFav()}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
 function toggleFav(id,btn){favorites=favorites.includes(id)?favorites.filter(x=>x!==id):[...favorites,id];try{localStorage.setItem('mji_favorites',JSON.stringify(favorites))}catch{}if(btn)btn.textContent=favorites.includes(id)?'♥':'♡';renderFav();toast(favorites.includes(id)?'Ajouté aux favoris':'Retiré des favoris')}
 function renderFav(){let list=businesses.concat(professionals).filter(b=>favorites.includes(b.id));document.getElementById('favoriteCards').innerHTML=list.length?list.map(card).join(''):'<div class="empty" style="grid-column:1/-1"><div style="font-size:35px">♡</div><h3>Aucun favori pour le moment</h3><p>Appuyez sur le cœur d’un établissement pour le retrouver ici.</p><button class="btn" onclick="showPage(\'explore\')">Explorer les adresses</button></div>'}
-function openDetail(id){let b=businesses.concat(professionals).find(x=>x.id===id);if(!b)return;document.getElementById('detailContent').innerHTML=`<div class="detail-layout"><div><div class="detail-hero">${b.emoji}</div><h1>${b.name}</h1><div class="meta">📍 ${b.area}　 ·　${b.cat}</div><p>${b.desc}</p><div class="notice">Les informations de cette fiche sont des exemples de démonstration. Les établissements devront confirmer leurs coordonnées et informations.</div><button class="btn" onclick="toggleFav(${b.id});toast('Favoris mis à jour')">♡ Ajouter aux favoris</button></div><aside class="detail-panel"><h3>Contacter</h3><p>📍 ${b.area}</p>${b.phone?`<p>☎ ${b.phone}</p><a class="btn dark" style="display:block;text-align:center;text-decoration:none" href="https://wa.me/${b.phone}">Contacter sur WhatsApp</a>`:'<p style="color:var(--muted)">Contact non renseigné.</p>'}<hr style="border:0;border-top:1px solid var(--line);margin:20px 0"><b>Horaires</b><p style="color:var(--muted)">À confirmer par l’établissement.</p></aside></div>`;showPage('detail')}
+function openDetail(id){let b=businesses.concat(professionals).find(x=>x.id===id);if(!b)return;document.getElementById('detailContent').innerHTML=`<div class="detail-layout"><div><div class="detail-hero">${pic(b)}</div>${b.lat!=null?`<p><a class="btn light" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}">🧭 Itinéraire</a></p>`:''}<h1>${b.name}</h1><div class="meta">📍 ${b.area}　 ·　${b.cat}</div><p>${b.desc}</p><div class="notice">Les informations de cette fiche sont des exemples de démonstration. Les établissements devront confirmer leurs coordonnées et informations.</div><button class="btn" onclick="toggleFav(${b.id});toast('Favoris mis à jour')">♡ Ajouter aux favoris</button></div><aside class="detail-panel"><h3>Contacter</h3><p>📍 ${b.area}</p>${b.phone?`<p>☎ ${b.phone}</p><a class="btn dark" style="display:block;text-align:center;text-decoration:none" href="https://wa.me/${b.phone}">Contacter sur WhatsApp</a>`:'<p style="color:var(--muted)">Contact non renseigné.</p>'}<hr style="border:0;border-top:1px solid var(--line);margin:20px 0"><b>Horaires</b><p style="color:var(--muted)">À confirmer par l’établissement.</p></aside></div>`;showPage('detail')}
 function filterCards(cat,el){document.querySelectorAll('.filter').forEach(x=>x.classList.remove('active'));el.classList.add('active');document.getElementById('exploreCards').innerHTML=businesses.filter(b=>cat==='Tous'||b.cat===cat).map(card).join('')||'<div class="empty">Aucun résultat dans cette catégorie.</div>'}
 function categorySearch(cat){let map={'Restaurants':'Restaurant','Boutiques':'Boutique','Beauté':'Beauté','Technologie':'Technologie','Artisans':'Artisans'};let target=map[cat]||cat;let list=businesses.filter(b=>b.cat===target).concat(professionals.filter(b=>b.cat===target));document.getElementById('searchLabel').textContent='Catégorie : '+cat;document.getElementById('searchCards').innerHTML=list.length?list.map(card).join(''):'<div class="empty">Aucun résultat disponible pour le moment.</div>';showPage('search')}
 function doSearch(){let q=document.getElementById('homeSearch').value.trim().toLowerCase();let list=businesses.concat(professionals).filter(b=>(b.name+' '+b.cat+' '+b.area+' '+b.desc).toLowerCase().includes(q));document.getElementById('searchLabel').textContent=q?'Recherche : « '+q+' »':'Tous les résultats';document.getElementById('searchCards').innerHTML=list.length?list.map(card).join(''):'<div class="empty">Aucun résultat trouvé. Essayez un autre mot-clé.</div>';showPage('search')}
@@ -24,10 +24,33 @@ async function loadData(){
   try{
     const r=await fetch(SUPABASE_URL+'/rest/v1/businesses?select=*&published=eq.true&order=name',{headers:{apikey:SUPABASE_KEY}});
     if(!r.ok)throw new Error(r.status);
-    const rows=(await r.json()).map(x=>({id:x.id,kind:x.kind,name:esc(x.name),cat:esc(x.cat),emoji:esc(x.emoji),area:esc(x.area),desc:esc(x.description),phone:esc(x.phone),color:''}));
+    const rows=(await r.json()).map(x=>({id:x.id,kind:x.kind,name:esc(x.name),cat:esc(x.cat),emoji:esc(x.emoji),area:esc(x.area),desc:esc(x.description),phone:esc(x.phone),color:'',photo:esc(x.photo),lat:x.lat,lng:x.lng}));
     businesses=rows.filter(x=>x.kind==='business');
     professionals=rows.filter(x=>x.kind==='service');
     render();
   }catch{toast('Connexion impossible : liste enregistrée affichée.')}
 }
 loadData();
+
+function pic(b){return b.photo?`<img src="${SUPABASE_URL}/storage/v1/object/public/photos/${b.photo}" alt="${b.name}" loading="lazy" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`:`<span>${b.emoji}</span>`}
+let map,layer,me=null;
+const km=b=>me&&b.lat!=null?Math.hypot(b.lat-me[0],(b.lng-me[1])*Math.cos(me[0]*Math.PI/180))*111:Infinity;
+function drawMap(list){
+  if(!window.L)return;
+  if(!map){map=L.map('map').setView([-11.70,43.26],12);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);layer=L.layerGroup().addTo(map)}
+  layer.clearLayers();
+  list.filter(b=>b.lat!=null).forEach(b=>L.marker([b.lat,b.lng]).bindPopup(b.name).on('click',()=>openDetail(b.id)).addTo(layer));
+  if(me)L.circleMarker(me).addTo(layer);
+}
+renderNear=function(zone){
+  const list=businesses.concat(professionals).filter(b=>b.area.includes(zone)).sort((a,b)=>km(a)-km(b));
+  document.getElementById('nearList').innerHTML=list.map(b=>`<button class="nearitem" onclick="openDetail(${b.id})"><span class="nearicon">${b.emoji}</span><span><b>${b.name}</b><small>${b.area}${km(b)<Infinity?' · '+km(b).toFixed(1)+' km':''}</small></span></button>`).join('')||'<div class="empty">Aucune adresse dans cette zone.</div>';
+  drawMap(list);
+};
+function locateMe(){navigator.geolocation.getCurrentPosition(p=>{me=[p.coords.latitude,p.coords.longitude];renderNear(document.getElementById('citySelect').value);map&&map.setView(me,14)},()=>toast('Position non disponible.'))}
+const basePage=showPage;
+showPage=function(id){
+  if(id==='professional'){location.href='inscription.html';return}
+  basePage(id);
+  if(id==='nearby'){renderNear(document.getElementById('citySelect').value);setTimeout(()=>map&&map.invalidateSize(),100)}
+};

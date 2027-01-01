@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ajouter mon activité — MJI CONNECT</title><link rel="stylesheet" href="style.css"></head>
+<body><main class="container"><a href="./">← Retour</a><h1>Ajouter mon activité</h1>
+<p id="msg" class="notice" role="status">Votre fiche sera publiée après validation.</p>
+<form id="f" class="formbox">
+<div class="field"><label>Votre adresse e-mail<input name="email" type="email" required maxlength="120" autocomplete="email"></label></div>
+<div class="field"><label>Nom de l’activité<input name="name" required minlength="2" maxlength="80"></label></div>
+<div class="field"><label>Catégorie<select name="cat"></select></label></div>
+<div class="field"><label>Téléphone (269 + 7 chiffres)<input name="phone" required inputmode="numeric" pattern="269[0-9]{7}"></label></div>
+<div class="field"><label>Quartier<input name="area" required maxlength="80" placeholder="Moroni · Malouzini"></label></div>
+<div class="field"><label>Description<textarea name="description" rows="3" maxlength="500"></textarea></label></div>
+<div class="field"><label>Photo de l’activité<input id="file" type="file" accept="image/*" required></label></div>
+<button type="button" id="gps" class="btn light">📍 Utiliser ma position actuelle</button>
+<p id="pos">Touchez ce bouton quand vous êtes sur place.</p>
+<p><label><input type="checkbox" required> J’accepte la publication de ces informations (sauf mon e-mail, visible uniquement par l’administrateur). Suppression possible sur demande.</label></p>
+<button class="btn dark" id="send">Envoyer</button></form></main>
+<script src="data.js"></script>
+<script>
+const $=id=>document.getElementById(id);const form=$('f');let pos=null;
+for(const c of ['Restaurant','Boutique','Beauté','Artisans','Technologie','Santé','Transport','Éducation','Hébergement','Loisirs','Immobilier','Autres'])form.elements.cat.add(new Option(c));
+$('gps').onclick=()=>{$('pos').textContent='Recherche…';navigator.geolocation.getCurrentPosition(p=>{pos=p.coords;$('pos').textContent='Position enregistrée ✓'},()=>$('pos').textContent='Position refusée ou indisponible.',{enableHighAccuracy:true,timeout:15000})};
+async function shrink(file){
+  const img=await createImageBitmap(file);const s=Math.min(1,1000/Math.max(img.width,img.height));
+  const c=document.createElement('canvas');c.width=img.width*s;c.height=img.height*s;
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  return new Promise(ok=>c.toBlob(ok,'image/jpeg',.75));
+}
+async function post(path,body,type){
+  const r=await fetch(SUPABASE_URL+path,{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':type,Prefer:'return=minimal'},body});
+  if(!r.ok)throw new Error(r.status);
+}
+form.onsubmit=async e=>{
+  e.preventDefault();$('send').disabled=true;$('msg').textContent='Envoi en cours…';
+  try{
+    const data=Object.fromEntries(new FormData(form));
+    data.photo=crypto.randomUUID()+'.jpg';
+    if(pos){data.lat=pos.latitude;data.lng=pos.longitude}
+    await post('/storage/v1/object/photos/'+data.photo,await shrink($('file').files[0]),'image/jpeg');
+    await post('/rest/v1/submissions',JSON.stringify(data),'application/json');
+    form.hidden=true;$('msg').textContent='Merci ! Votre activité est en attente de validation.';
+  }catch{$('msg').textContent='Envoi impossible. Vérifiez vos informations et votre connexion, puis réessayez.';$('send').disabled=false}
+  scrollTo(0,0);
+};
+</script></body></html>
