@@ -35,19 +35,45 @@ loadData();
 function pic(b){return b.photo?`<img src="${SUPABASE_URL}/storage/v1/object/public/photos/${b.photo}" alt="${b.name}" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit">`:`<span>${b.emoji}</span>`}
 let map,layer,me=null;
 const km=b=>me&&b.lat!=null?Math.hypot(b.lat-me[0],(b.lng-me[1])*Math.cos(me[0]*Math.PI/180))*111:Infinity;
+function pin(b){
+  const inner=b.photo?`<img src="${SUPABASE_URL}/storage/v1/object/public/photos/${b.photo}" alt="">`:b.emoji;
+  return L.divIcon({className:'',html:`<div class="pin">${inner}</div>`,iconSize:[46,54],iconAnchor:[23,54],popupAnchor:[0,-50]});
+}
+function popup(b){
+  return `<div class="pop"><b>${b.name}</b><small>${b.cat} · ${b.area}${km(b)<Infinity?' · '+km(b).toFixed(1)+' km':''}</small>
+  <button class="btn" onclick="openDetail(${b.id})">Voir la fiche</button>
+  <a class="btn light" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}">Itinéraire</a>
+  ${b.phone?`<a class="btn light" target="_blank" rel="noopener" href="https://wa.me/${b.phone}">WhatsApp</a>`:''}</div>`;
+}
 function drawMap(list){
   if(!window.L)return;
-  if(!map){map=L.map('map').setView([-11.70,43.26],12);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);layer=L.layerGroup().addTo(map)}
+  if(!map){map=L.map('map').setView([-11.70,43.26],12);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);layer=L.layerGroup().addTo(map)}
   layer.clearLayers();
-  list.filter(b=>b.lat!=null).forEach(b=>L.marker([b.lat,b.lng]).bindPopup(b.name).on('click',()=>openDetail(b.id)).addTo(layer));
-  if(me)L.circleMarker(me).addTo(layer);
+  const located=list.filter(b=>b.lat!=null);
+  located.forEach(b=>L.marker([b.lat,b.lng],{icon:pin(b),title:b.name}).bindPopup(popup(b)).addTo(layer));
+  if(me)L.circleMarker(me,{radius:9,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).addTo(layer);
+  setTimeout(()=>{
+    map.invalidateSize();
+    const points=located.map(b=>[b.lat,b.lng]);
+    if(me)map.setView(me,14);else if(points.length)map.fitBounds(points,{padding:[50,50],maxZoom:15});
+  },120);
 }
+let nearCat='';
 renderNear=function(zone){
-  const list=businesses.concat(professionals).filter(b=>b.area.includes(zone)).sort((a,b)=>km(a)-km(b));
-  document.getElementById('nearList').innerHTML=list.map(b=>`<button class="nearitem" onclick="openDetail(${b.id})"><span class="nearicon">${b.emoji}</span><span><b>${b.name}</b><small>${b.area}${km(b)<Infinity?' · '+km(b).toFixed(1)+' km':''}</small></span></button>`).join('')||'<div class="empty">Aucune adresse dans cette zone.</div>';
+  const all=businesses.concat(professionals);
+  let select=document.getElementById('catSelect');
+  if(!select){
+    select=Object.assign(document.createElement('select'),{id:'catSelect',className:'filter',ariaLabel:'Catégorie'});
+    select.onchange=()=>{nearCat=select.value;renderNear(document.getElementById('citySelect').value)};
+    document.getElementById('citySelect').after(select);
+  }
+  select.replaceChildren(new Option('Toutes les catégories',''),...[...new Set(all.map(b=>b.cat))].map(c=>{const o=new Option('',c);o.innerHTML=c;o.value=o.textContent;return o}));
+  select.value=nearCat;
+  const list=all.filter(b=>b.area.includes(zone)&&(!nearCat||b.cat===select.value)).sort((a,b)=>km(a)-km(b));
+  document.getElementById('nearList').innerHTML=list.map(b=>`<button class="nearitem" onclick="openDetail(${b.id})"><span class="nearicon">${b.emoji}</span><span><b>${b.name}</b><small>${b.area}${b.lat==null?' · position non renseignée':km(b)<Infinity?' · '+km(b).toFixed(1)+' km':''}</small></span></button>`).join('')||'<div class="empty">Aucune adresse pour ce choix.</div>';
   drawMap(list);
 };
-function locateMe(){navigator.geolocation.getCurrentPosition(p=>{me=[p.coords.latitude,p.coords.longitude];renderNear(document.getElementById('citySelect').value);map&&map.setView(me,14)},()=>toast('Position non disponible.'))}
+function locateMe(){navigator.geolocation.getCurrentPosition(p=>{me=[p.coords.latitude,p.coords.longitude];renderNear(document.getElementById('citySelect').value)},()=>toast('Position non disponible.'))}
 const basePage=showPage;
 showPage=function(id){
   if(id==='professional'){location.href='inscription.html';return}

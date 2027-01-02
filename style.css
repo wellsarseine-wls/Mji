@@ -24,3 +24,11 @@
 .detail-hero{position:relative}
 .gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}
 .gallery img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}
+
+#map{height:60vh!important;min-height:340px}
+.pin{width:46px;height:46px;display:grid;place-items:center;font-size:24px;background:#fff;border:3px solid var(--teal);border-radius:50%;box-shadow:0 4px 12px #0005;position:relative}
+.pin::after{content:'';position:absolute;top:42px;border:6px solid transparent;border-top:9px solid var(--teal)}
+.pin img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.pop{display:grid;gap:8px;min-width:170px}
+.pop .btn{text-align:center;padding:9px 12px}
+.pop a.btn{color:#102b2b}
