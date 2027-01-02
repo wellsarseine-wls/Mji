@@ -96,3 +96,25 @@ async function shareApp(){
 }
 
 function gallery(b){return (b.photos||[]).length?`<div class="gallery">${b.photos.map(p=>{const u=SUPABASE_URL+'/storage/v1/object/public/photos/'+p;return `<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="Photo de ${b.name}" loading="lazy"></a>`}).join('')}</div>`:''}
+
+// Welcome screens, shown on first launch only
+function showIntro(){
+  const slides=[
+    ['📍','Trouvez près de vous','Commerces, services et bonnes adresses des Comores, réunis au même endroit.'],
+    ['💬','Contactez en un geste','Consultez les photos, écrivez sur WhatsApp ou suivez l’itinéraire.'],
+    ['🚀','Faites connaître votre activité','Inscrivez-la : après validation, elle est visible dans l’application.']
+  ];
+  let i=0;
+  const d=document.createElement('dialog');d.className='intro';d.setAttribute('aria-label','Présentation');
+  const done=()=>{try{localStorage.setItem('mji_intro','1')}catch{}d.close();d.remove()};
+  const draw=()=>{
+    const [icon,title,text]=slides[i],last=i===slides.length-1;
+    d.innerHTML=`<button class="skip">Passer</button><div class="slide"><img src="icon-192.png" alt="MJI CONNECT" width="88" height="88"><span>${icon}</span><h2>${title}</h2><p>${text}</p></div><div class="dots">${slides.map((_,n)=>`<i class="${n===i?'on':''}"></i>`).join('')}</div><button class="btn next">${last?'Commencer':'Suivant'}</button>`;
+    d.querySelector('.skip').onclick=done;
+    d.querySelector('.next').onclick=()=>{if(last)return done();i++;draw()};
+  };
+  d.addEventListener('cancel',e=>{e.preventDefault();done()});
+  draw();document.body.append(d);d.showModal();
+}
+try{if(!localStorage.getItem('mji_intro'))showIntro()}catch{showIntro()}
+document.querySelector('#settings .menu:last-of-type')?.insertAdjacentHTML('beforeend','<button class="row" onclick="showIntro()"><span>👋</span>Revoir la présentation<i>›</i></button>');
